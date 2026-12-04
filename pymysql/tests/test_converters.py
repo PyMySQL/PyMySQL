@@ -26,6 +26,46 @@ class TestConverter(TestCase):
         raw = "2007-02-24 23:06:20X511581"
         self.assertEqual(converters.convert_datetime(raw), raw)
 
+    def test_convert_datetime_edge_cases(self):
+        # Valid formats: T separator, bytes/bytearray, 1..6 fractional digits, 1-digit fields
+        self.assertEqual(
+            converters.convert_datetime("2007-02-24T23:06:20"),
+            datetime.datetime(2007, 2, 24, 23, 6, 20),
+        )
+        self.assertEqual(
+            converters.convert_datetime(b"2007-02-24 23:06:20.5"),
+            datetime.datetime(2007, 2, 24, 23, 6, 20, 500000),
+        )
+        self.assertEqual(
+            converters.convert_datetime(bytearray(b"2007-02-24 23:06:20.123")),
+            datetime.datetime(2007, 2, 24, 23, 6, 20, 123000),
+        )
+        self.assertEqual(
+            converters.convert_datetime("2007-2-5 3:6:2"),
+            datetime.datetime(2007, 2, 5, 3, 6, 2),
+        )
+        # Formats accepted by fromisoformat() in Python 3.11+ that MySQL/DATETIME_RE reject
+        rejected = (
+            "2007-02-24t23:06:20",
+            "2007-02-24X23:06:20",
+            "2007-02-24 23:06:20,511581",
+            "2007-02-24 23:06:20.1+0000",
+            "2007-02-24 23:06:20.12345Z",
+            "2007-02-24 23:06:20+00:00",
+            "2007-02-24 23:06:20.1234567",
+            "2007-W08-6 23:06:20",
+            "2007-02-24 24:00:00",
+            "2007-02-31 23:06:20",
+            "0000-00-00 00:00:00",
+        )
+        for raw in rejected:
+            self.assertEqual(converters.convert_datetime(raw), raw)
+        # Date-only fallback
+        self.assertEqual(
+            converters.convert_datetime("2007-02-24"),
+            datetime.date(2007, 2, 24),
+        )
+
     def _test_convert_timedelta(self, with_negate=False, with_fsp=False):
         d = {"hours": 789, "minutes": 12, "seconds": 34}
         s = "%(hours)s:%(minutes)s:%(seconds)s" % d
