@@ -286,6 +286,9 @@ def convert_time(obj):
         return obj
 
 
+DATE_RE = re.compile(r"(\d{1,4})-(\d{1,2})-(\d{1,2})")
+
+
 def convert_date(obj):
     """Returns a DATE column as a date object:
 
@@ -298,11 +301,16 @@ def convert_date(obj):
       '2007-02-31'
       >>> convert_date('0000-00-00')
       '0000-00-00'
+      >>> convert_date('2007-02-2_6')
+      '2007-02-2_6'
     """
     if isinstance(obj, (bytes, bytearray)):
         obj = obj.decode("ascii")
+    m = DATE_RE.fullmatch(obj)
+    if not m:
+        return obj
     try:
-        return datetime.date(*[int(x) for x in obj.split("-", 2)])
+        return datetime.date(*[int(x) for x in m.groups()])
     except ValueError:
         return obj
 

@@ -91,6 +91,24 @@ class TestConverter(TestCase):
         raw = "23:06:20X511581"
         self.assertEqual(converters.convert_time(raw), raw)
 
+    def test_convert_date_rejects_non_digit_components(self):
+        # int() is lenient about underscores, signs and surrounding
+        # whitespace, so a malformed DATE value used to be silently
+        # parsed instead of returned unchanged like other illegal values.
+        for raw in (
+            "2007-02-2_6",
+            "2007-02-+26",
+            "2007-02-26 ",
+            " 2007-02-26",
+            "2007-02-026",
+        ):
+            self.assertEqual(converters.convert_date(raw), raw)
+            self.assertEqual(converters.convert_datetime(raw), raw)
+
+    def test_convert_date_rejects_incomplete_values(self):
+        self.assertEqual(converters.convert_date("2007-02"), "2007-02")
+        self.assertEqual(converters.convert_datetime("2007-02"), "2007-02")
+
     def test_decimal_special_values(self):
         values = (
             Decimal("NaN"),
