@@ -26,6 +26,23 @@ class TestConverter(TestCase):
         raw = "2007-02-24 23:06:20X511581"
         self.assertEqual(converters.convert_datetime(raw), raw)
 
+    def test_convert_date(self):
+        expected = datetime.date(2007, 2, 24)
+        self.assertEqual(converters.convert_date("2007-02-24"), expected)
+
+    def test_convert_date_returns_incomplete_values_as_str(self):
+        # datetime.date() raises TypeError for a value without a month or day,
+        # so incomplete values must be returned unchanged, as documented.
+        for raw in ("2007", "2007-02", "2007-"):
+            self.assertEqual(converters.convert_date(raw), raw)
+
+    def test_convert_date_returns_incomplete_bytes_as_str(self):
+        self.assertEqual(converters.convert_date(b"2007-02"), "2007-02")
+
+    def test_convert_datetime_returns_incomplete_values_as_str(self):
+        for raw in ("2007", "2007-02", "2007-"):
+            self.assertEqual(converters.convert_datetime(raw), raw)
+
     def _test_convert_timedelta(self, with_negate=False, with_fsp=False):
         d = {"hours": 789, "minutes": 12, "seconds": 34}
         s = "%(hours)s:%(minutes)s:%(seconds)s" % d
