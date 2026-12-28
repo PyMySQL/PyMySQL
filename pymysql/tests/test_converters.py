@@ -1,4 +1,5 @@
 import datetime
+import enum
 from decimal import Decimal
 from unittest import TestCase
 
@@ -90,6 +91,33 @@ class TestConverter(TestCase):
     def test_convert_time_rejects_non_dot_fraction(self):
         raw = "23:06:20X511581"
         self.assertEqual(converters.convert_time(raw), raw)
+
+    def test_escape_item_subclasses(self):
+        # Subclasses must use their base type's encoder instead of being
+        # quoted as strings (e.g. IntEnum members used as parameters).
+        class Color(enum.IntEnum):
+            RED = 1
+
+        class MyInt(int):
+            pass
+
+        class MyDecimal(Decimal):
+            pass
+
+        class MyDateTime(datetime.datetime):
+            pass
+
+        self.assertEqual(converters.escape_item(Color.RED), "1")
+        self.assertEqual(converters.escape_item(MyInt(5)), "5")
+        self.assertEqual(converters.escape_item(MyDecimal("1.5")), "1.5")
+        self.assertEqual(
+            converters.escape_item(MyDateTime(2020, 1, 2, 3, 4, 5)),
+            "'2020-01-02 03:04:05'",
+        )
+        # Exact types keep their existing escaping.
+        self.assertEqual(converters.escape_item(1), "1")
+        self.assertEqual(converters.escape_item(True), "1")
+        self.assertEqual(converters.escape_item("foo"), "'foo'")
 
     def test_decimal_special_values(self):
         values = (
