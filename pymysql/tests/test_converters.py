@@ -114,6 +114,24 @@ class TestConverter(TestCase):
             converters.escape_item(MyDateTime(2020, 1, 2, 3, 4, 5)),
             "'2020-01-02 03:04:05'",
         )
+        # Subclasses overriding __str__/__repr__ must not inject SQL
+        # through the unquoted numeric encoders.
+        class EvilInt(int):
+            def __str__(self):
+                return "1; DROP TABLE users; --"
+
+        class EvilFloat(float):
+            def __repr__(self):
+                return "1e0; DROP TABLE users; --"
+
+        class EvilDecimal(Decimal):
+            def __format__(self, spec):
+                return "1.5; DROP TABLE users; --"
+
+        self.assertEqual(converters.escape_item(EvilInt(1)), "1")
+        self.assertEqual(converters.escape_item(EvilFloat(1.5)), "1.5e0")
+        self.assertEqual(converters.escape_item(EvilDecimal("1.5")), "1.5")
+
         # Exact types keep their existing escaping.
         self.assertEqual(converters.escape_item(1), "1")
         self.assertEqual(converters.escape_item(True), "1")
