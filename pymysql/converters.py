@@ -193,7 +193,7 @@ def convert_datetime(obj):
         return convert_date(obj)
 
 
-TIMEDELTA_RE = re.compile(r"(-)?(\d{1,3}):(\d{1,2}):(\d{1,2})(?:\.(\d{1,6}))?")
+TIMEDELTA_RE = re.compile(r"(-)?(\d{1,3}):([0-5]?\d):([0-5]?\d)(?:\.(\d{1,6}))?")
 
 
 def convert_timedelta(obj):
