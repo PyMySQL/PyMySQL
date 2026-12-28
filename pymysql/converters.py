@@ -15,10 +15,17 @@ escape_dict = escape_bytes_prefixed = "DO NOT IMPORT THIS!!!"
 def escape_item(val, charset=None, mapping=None):
     if mapping is None:
         mapping = encoders
-    encoder = mapping.get(type(val))
+    # Look up the encoder through the MRO so subclasses (e.g. IntEnum or a
+    # custom int/Decimal/datetime subclass) use their base type's encoder
+    # instead of falling back to the quoted string encoder.
+    encoder = None
+    for cls in type(val).__mro__:
+        if cls in mapping:
+            encoder = mapping[cls]
+            break
 
     # Fallback to default when no encoder found
-    if not encoder:
+    if encoder is None:
         try:
             encoder = mapping[str]
         except KeyError:
