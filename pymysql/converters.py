@@ -61,11 +61,13 @@ def escape_bool(value, mapping=None):
 
 
 def escape_int(value, mapping=None):
-    return str(value)
+    # int() first so an int subclass cannot inject SQL via __str__.
+    return str(int(value))
 
 
 def escape_float(value, mapping=None):
-    s = repr(value)
+    # float() first so a float subclass cannot inject SQL via __repr__.
+    s = repr(float(value))
     if s in ("inf", "-inf", "nan"):
         raise ProgrammingError(f"{s} can not be used with MySQL")
     if "e" not in s:
@@ -152,6 +154,8 @@ def escape_struct_time(obj, mapping=None):
 
 
 def Decimal2Literal(o, d):
+    # Decimal() first so a subclass cannot inject SQL via __format__.
+    o = Decimal(o)
     if not o.is_finite():
         raise ProgrammingError("%s can not be used with MySQL" % str(o).lower())
     return format(o, "f")
