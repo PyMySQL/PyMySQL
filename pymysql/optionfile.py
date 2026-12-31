@@ -16,6 +16,10 @@ class Parser(configparser.RawConfigParser):
     def optionxform(self, key):
         return key.lower().replace("_", "-")
 
-    def get(self, section, option):
-        value = configparser.RawConfigParser.get(self, section, option)
+    def get(self, section, option, **kwargs):
+        value = configparser.RawConfigParser.get(self, section, option, **kwargs)
+        # Options without a value (e.g. ``skip-slave-start``) and
+        # non-string fallbacks are returned as-is.
+        if not isinstance(value, str):
+            return value
         return self.__remove_quotes(value)
