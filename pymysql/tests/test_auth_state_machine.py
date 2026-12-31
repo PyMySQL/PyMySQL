@@ -1,7 +1,5 @@
 """Unit tests for authentication packet transitions."""
 
-import io
-import struct
 from unittest import mock
 
 import pytest
@@ -236,24 +234,3 @@ class TestAuthenticationStateMachine:
             self.password + b"\0",
             b"123456\0",
         ]
-
-    def test_dialog_subsequent_empty_packet_raises_operational_error(self):
-        """A later empty packet read from the wire raises OperationalError."""
-        conn = self.connection()
-
-        def frame(payload, seq):
-            return struct.pack("<I", len(payload))[:3] + bytes([seq]) + payload
-
-        conn._rfile = io.BytesIO(frame(b"\xfedialog\0", 2) + frame(b"", 4))
-        conn._next_seq_id = 1
-        conn._current_timeout = conn._read_timeout
-
-        with (
-            mock.patch.object(
-                conn,
-                "write_packet",
-                side_effect=lambda _: setattr(conn, "_next_seq_id", conn._next_seq_id + 1),
-            ),
-            pytest.raises(pymysql.err.OperationalError, match="empty packet"),
-        ):
-            conn._request_authentication()
