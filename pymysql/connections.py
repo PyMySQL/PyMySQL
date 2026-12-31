@@ -173,6 +173,7 @@ class Connection:
     _auth_plugin_name = ""
     _closed = False
     _secure = False
+    server_status = 0  # Use default escaping until the server handshake.
 
     def __init__(
         self,
@@ -550,7 +551,18 @@ class Connection:
 
         if mapping is None:
             mapping = self.encoders
-        return converters.escape_item(obj, self.encoding, mapping=mapping)
+        encoder = mapping.get(type(obj))
+        if not encoder:
+            try:
+                encoder = mapping[str]
+            except KeyError:
+                raise TypeError("no default type converter defined")
+            if encoder is converters.escape_str:
+                return f"'{self._escape_string(str(obj))}'"
+
+        if encoder is converters.escape_sequence:
+            return encoder(obj, self.encoding, mapping)
+        return encoder(obj, mapping)
 
     def literal(self, obj) -> str:
         """Alias for escape().
