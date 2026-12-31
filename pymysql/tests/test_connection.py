@@ -6,7 +6,7 @@ from unittest import mock
 import pytest
 
 import pymysql
-from pymysql.constants import CLIENT
+from pymysql.constants import CLIENT, COMMAND
 from pymysql.tests import base
 
 
@@ -435,6 +435,53 @@ class TestAuthentication(base.PyMySQLTestCase):
             non_empty_pass,
         ):
             pymysql.connect(user="pymysql_ed25519", password="ed25519_password", **db)
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        (b"abc", [b"\x04\x00\x00\x00\x03abc"]),
+        (b"abcd", [b"\x05\x00\x00\x00\x03abcd", b"\x00\x00\x00\x01"]),
+        (
+            b"abcdefghi",
+            [
+                b"\x05\x00\x00\x00\x03abcd",
+                b"\x05\x00\x00\x01efghi",
+                b"\x00\x00\x00\x02",
+            ],
+        ),
+        (
+            bytearray(b"abcdefghijk"),
+            [
+                b"\x05\x00\x00\x00\x03abcd",
+                b"\x05\x00\x00\x01efghi",
+                b"\x02\x00\x00\x02jk",
+            ],
+        ),
+    ],
+)
+def test_command_packet_boundaries(monkeypatch, query, expected):
+    monkeypatch.setattr(pymysql.connections, "MAX_PACKET_LEN", 5)
+    conn = pymysql.connect(defer_connect=True)
+    conn._sock = mock.Mock()
+    conn._current_timeout = None
+    conn._execute_command(COMMAND.COM_QUERY, query)
+    assert conn._sock.sendall.call_args_list == [mock.call(p) for p in expected]
+    assert conn._next_seq_id == len(expected)
+
+
+def test_can_resize_query_after_write_error(monkeypatch):
+    monkeypatch.setattr(pymysql.connections, "MAX_PACKET_LEN", 5)
+    conn = pymysql.connect(defer_connect=True)
+    conn._sock = mock.Mock()
+    conn._current_timeout = None
+    conn._sock.sendall.side_effect = [None, OSError("second packet failed")]
+    query = bytearray(b"abcdefghijk")
+    with pytest.raises(pymysql.OperationalError) as exc:
+        conn._execute_command(COMMAND.COM_QUERY, query)
+    # The traceback is still alive while the caller reuses the buffer.
+    query.clear()
+    assert exc.value.args[0] == 2006
 
 
 class TestConnection(base.PyMySQLTestCase):

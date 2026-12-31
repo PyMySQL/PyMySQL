@@ -899,10 +899,16 @@ class Connection:
 
         packet_size = min(MAX_PACKET_LEN, len(sql) + 1)  # +1 is for command
 
-        # tiny optimization: build first packet manually instead of
-        # calling self..write_packet()
+        # Build the first packet directly to include the command byte.
         prelude = struct.pack("<iB", packet_size, command)
-        packet = prelude + sql[: packet_size - 1]
+        if packet_size < MAX_PACKET_LEN:
+            packet = prelude + sql
+        else:
+            # Slice immutable queries without copying. A view of a bytearray
+            # could prevent the caller resizing it after a write error.
+            if isinstance(sql, bytes):
+                sql = memoryview(sql)
+            packet = prelude + sql[: packet_size - 1]
         self._write_bytes(packet)
         if DEBUG:
             dump_packet(packet)
@@ -911,13 +917,10 @@ class Connection:
         if packet_size < MAX_PACKET_LEN:
             return
 
-        sql = sql[packet_size - 1 :]
-        while True:
-            packet_size = min(MAX_PACKET_LEN, len(sql))
-            self.write_packet(sql[:packet_size])
-            sql = sql[packet_size:]
-            if not sql and packet_size < MAX_PACKET_LEN:
-                break
+        del packet
+        # Include len(sql) so an exact multiple ends with an empty packet.
+        for pos in range(packet_size - 1, len(sql) + 1, MAX_PACKET_LEN):
+            self.write_packet(sql[pos : pos + MAX_PACKET_LEN])
 
     def _request_authentication(self):
         # https://dev.mysql.com/doc/internals/en/connection-phase-packets.html#packet-Protocol::HandshakeResponse
