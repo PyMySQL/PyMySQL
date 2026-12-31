@@ -49,6 +49,15 @@ class TestConverter(TestCase):
         self._test_convert_timedelta(with_negate=False, with_fsp=True)
         self._test_convert_timedelta(with_negate=False, with_fsp=True)
 
+    def test_convert_timedelta_rejects_out_of_range_components(self):
+        for raw in ("25:60:00", "-25:59:60.5"):
+            with self.subTest(raw=raw):
+                self.assertEqual(converters.convert_timedelta(raw), raw)
+        self.assertEqual(
+            converters.convert_timedelta("25:59:59"),
+            datetime.timedelta(hours=25, minutes=59, seconds=59),
+        )
+
     def test_convert_timedelta_rejects_non_dot_fraction(self):
         raw = "25:06:17X511581"
         self.assertEqual(converters.convert_timedelta(raw), raw)
