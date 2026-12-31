@@ -1115,6 +1115,14 @@ class Connection:
             data = self.password + b"\0"
         elif plugin_name == b"dialog":
             pkt = auth_packet
+            # MariaDB PAM can request the password without an initial prompt.
+            if pkt._position == len(pkt._data):
+                self.write_packet(self.password + b"\0")
+                pkt = self._read_packet()
+                pkt.check_error()
+                if pkt.is_ok_packet():
+                    return pkt
+
             while True:
                 flag = pkt.read_uint8()
                 echo = (flag & 0x06) == 0x02
