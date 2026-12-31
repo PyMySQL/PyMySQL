@@ -181,6 +181,23 @@ def convert_datetime(obj):
     if isinstance(obj, (bytes, bytearray)):
         obj = obj.decode("ascii")
 
+    n = len(obj)
+    if (
+        (n == 19 or (21 <= n <= 26 and obj[19] == "."))
+        and obj[10] in (" ", "T")
+        and obj[4] == "-"
+        and obj[7] == "-"
+        and obj[13] == ":"
+        and obj[16] == ":"
+        and obj[11:13] != "24"
+    ):
+        try:
+            dt = datetime.datetime.fromisoformat(obj)
+            if dt.tzinfo is None:
+                return dt
+        except ValueError:
+            pass
+
     m = DATETIME_RE.fullmatch(obj)
     if not m:
         return convert_date(obj)
