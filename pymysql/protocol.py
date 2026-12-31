@@ -204,7 +204,7 @@ class MysqlPacket:
         return self._data[0] == 0xFB
 
     def is_error_packet(self):
-        return self._data[0] == 0xFF
+        return bool(self._data) and self._data[0] == 0xFF
 
     def check_error(self):
         if self.is_error_packet():
