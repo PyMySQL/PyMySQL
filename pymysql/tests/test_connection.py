@@ -1,6 +1,7 @@
 import datetime
 import ssl
 import time
+from pathlib import PurePosixPath
 from unittest import mock
 
 import pytest
@@ -902,6 +903,25 @@ def escape_foo(x, d):
 
 
 class TestEscape(base.PyMySQLTestCase):
+    def test_escape_fallback(self):
+        con = self.connect()
+        path = PurePosixPath("O'Brien\\files")
+        with con.cursor() as cur:
+            for mode in ("", "NO_BACKSLASH_ESCAPES"):
+                cur.execute("SET sql_mode=%s", (mode,))
+                cur.execute("SELECT %s", (path,))
+                self.assertEqual(cur.fetchone(), (str(path),))
+
+    def test_escape_fallback_before_connect(self):
+        con = pymysql.connect(defer_connect=True)
+        with con.cursor() as cur:
+            query = cur.mogrify("SELECT %s", (PurePosixPath("O'Brien"),))
+            self.assertEqual(query, "SELECT 'O\\'Brien'")
+
+    def test_escape_custom_fallback(self):
+        con = pymysql.connect(defer_connect=True)
+        self.assertEqual(con.escape(Foo(), {str: escape_foo}), "bar")
+
     def test_escape_string(self):
         con = self.connect()
         cur = con.cursor()

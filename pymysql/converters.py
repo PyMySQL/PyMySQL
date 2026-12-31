@@ -12,6 +12,7 @@ from .err import ProgrammingError
 escape_dict = escape_bytes_prefixed = "DO NOT IMPORT THIS!!!"
 
 
+# Deprecated. Use Connection.escape() to respect the connection's SQL mode.
 def escape_item(val, charset=None, mapping=None):
     if mapping is None:
         mapping = encoders
