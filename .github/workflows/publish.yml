@@ -52,7 +52,9 @@ jobs:
 
   publish:
     name: "Publish"
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >-
+      startsWith(github.ref, 'refs/tags/') &&
+      (github.event_name == 'push' || github.event.inputs.test-pypi-only == 'false')
     needs: ["build"]
     permissions:
       id-token: write
