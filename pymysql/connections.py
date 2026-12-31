@@ -1115,11 +1115,29 @@ class Connection:
             data = self.password + b"\0"
         elif plugin_name == b"dialog":
             pkt = auth_packet
+            first = True
             while True:
-                flag = pkt.read_uint8()
+                data = pkt.read_all()
+                if not data:
+                    if first:
+                        first = False
+                        self.write_packet(self.password + b"\0")
+                        pkt = self._read_packet()
+                        if not pkt.get_all_data():
+                            continue
+                        pkt.check_error()
+                        if pkt.is_ok_packet():
+                            break
+                        continue
+                    raise err.OperationalError(
+                        CR.CR_AUTH_PLUGIN_ERR,
+                        f"Authentication plugin '{plugin_name}' received empty packet",
+                    )
+                first = False
+                flag = data[0]
                 echo = (flag & 0x06) == 0x02
                 last = (flag & 0x01) == 0x01
-                prompt = pkt.read_all()
+                prompt = data[1:]
 
                 if prompt == b"Password: ":
                     self.write_packet(self.password + b"\0")
@@ -1146,6 +1164,11 @@ class Connection:
                         f"Authentication plugin '{plugin_name}' not configured",
                     )
                 pkt = self._read_packet()
+                if not pkt.get_all_data():
+                    raise err.OperationalError(
+                        CR.CR_AUTH_PLUGIN_ERR,
+                        f"Authentication plugin '{plugin_name}' received empty packet",
+                    )
                 pkt.check_error()
                 if pkt.is_ok_packet() or last:
                     break

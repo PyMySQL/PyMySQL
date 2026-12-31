@@ -184,3 +184,68 @@ class TestAuthenticationStateMachine:
             ),
         ):
             conn._request_authentication()
+
+    def test_dialog_empty_auth_switch_sends_password_and_succeeds(self):
+        """MariaDB pam sends an empty dialog auth switch packet with no prompt."""
+        conn = self.connection()
+        packets = [
+            self.packet(b"\xfedialog\0"),
+            self.packet(self.ok_packet),
+        ]
+
+        with (
+            mock.patch.object(conn, "write_packet") as write_packet,
+            mock.patch.object(conn, "_read_packet", side_effect=packets),
+        ):
+            conn._request_authentication()
+
+        assert [call.args[0] for call in write_packet.call_args_list[1:]] == [
+            self.password + b"\0",
+        ]
+
+    def test_dialog_empty_auth_switch_followed_by_prompt(self):
+        """After answering an empty first dialog packet, handle follow-up prompts."""
+
+        class OtpHandler:
+            prompts = []
+
+            def __init__(self, conn):
+                self.conn = conn
+
+            def prompt(self, echo, prompt):
+                self.prompts.append((echo, prompt))
+                return b"123456"
+
+        conn = self.connection(auth_plugin_map={b"dialog": OtpHandler})
+        packets = [
+            self.packet(b"\xfedialog\0"),
+            self.packet(b"\x03OTP: "),
+            self.packet(self.ok_packet),
+        ]
+
+        with (
+            mock.patch.object(conn, "write_packet") as write_packet,
+            mock.patch.object(conn, "_read_packet", side_effect=packets),
+        ):
+            conn._request_authentication()
+
+        assert OtpHandler.prompts == [(True, b"OTP: ")]
+        assert [call.args[0] for call in write_packet.call_args_list[1:]] == [
+            self.password + b"\0",
+            b"123456\0",
+        ]
+
+    def test_dialog_subsequent_empty_packet_raises_operational_error(self):
+        """A later empty packet in a dialog exchange raises OperationalError."""
+        conn = self.connection()
+        packets = [
+            self.packet(b"\xfedialog\0"),
+            self.packet(b""),
+        ]
+
+        with (
+            mock.patch.object(conn, "write_packet"),
+            mock.patch.object(conn, "_read_packet", side_effect=packets),
+            pytest.raises(pymysql.err.OperationalError, match="empty packet"),
+        ):
+            conn._request_authentication()
